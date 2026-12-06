@@ -1,0 +1,69 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup CMake
+        uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: '3.28'
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Package artefacts
+        shell: bash
+        run: |
+          mkdir -p package
+          if [ "${{ matrix.os }}" = "macos-latest" ]; then
+            find build -name "*.vst3" -type d -exec cp -R {} package/ \;
+            find build -name "ResonantAftertouchStrings.app" -type d -exec cp -R {} package/ \;
+          else
+            find build -name "*.vst3" -type d -exec cp -R {} package/ \;
+            find build -name "ResonantAftertouchStrings.exe" -exec cp {} package/ \;
+          fi
+          cd package
+          zip -r ../plugin-${{ matrix.os }}.zip .
+          cd ..
+
+      - name: Upload artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-${{ matrix.os }}
+          path: plugin-${{ matrix.os }}.zip
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artefacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-${{ github.run_number }}
+          name: Resonant Aftertouch Strings v1.0.0-${{ github.run_number }}
+          body: Daily unique instrument build for 2026-12-06
+          files: artefacts/**/*.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
