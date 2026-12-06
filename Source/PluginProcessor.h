@@ -51,6 +51,8 @@ public:
     SharedParams& getSharedParams() { return sharedParams; }
 
 private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
     juce::Synthesiser synth;
     juce::AudioProcessorValueTreeState apvts;
     SharedParams sharedParams;
