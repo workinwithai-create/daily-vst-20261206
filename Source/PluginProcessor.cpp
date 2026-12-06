@@ -9,10 +9,19 @@ public:
     {
         osc.initialise ([] (float x) { return std::sin (x); });
         filter.setType (juce::dsp::StateVariableTPTFilterType::lowpass);
-        adsr.setSampleRate (44100.0);
     }
 
     bool canPlaySound (juce::SynthesiserSound*) override { return true; }
+
+    void setCurrentPlaybackSampleRate (double newRate) override
+    {
+        juce::SynthesiserVoice::setCurrentPlaybackSampleRate (newRate);
+        adsr.setSampleRate (newRate);
+
+        juce::dsp::ProcessSpec spec { newRate, 512, 1 };
+        osc.prepare (spec);
+        filter.prepare (spec);
+    }
 
     void startNote (int midiNoteNumber, float velocity, juce::SynthesiserSound*, int) override
     {
@@ -62,7 +71,7 @@ public:
         for (int i = 0; i < numSamples; ++i)
         {
             float vibrato = std::sin (vibratoPhase) * shared->vibratoDepth.load() * aftertouch * 0.03f;
-            vibratoPhase += 2.0f * juce::MathConstants<float>::pi * 5.5f / getSampleRate();
+            vibratoPhase += 2.0f * juce::MathConstants<float>::pi * 5.5f / static_cast<float> (getSampleRate());
             if (vibratoPhase > juce::MathConstants<float>::twoPi)
                 vibratoPhase -= juce::MathConstants<float>::twoPi;
 
@@ -151,10 +160,6 @@ void ResonantAftertouchStringsAudioProcessor::prepareToPlay (double sampleRate, 
     aftertouchModSmoothed.reset (sampleRate, 0.05);
     vibratoDepthSmoothed.reset (sampleRate, 0.05);
     masterGainSmoothed.reset (sampleRate, 0.05);
-
-    for (int i = 0; i < synth.getNumVoices(); ++i)
-        if (auto* v = dynamic_cast<StringVoice*> (synth.getVoice (i)))
-            ; // voices already have shared pointer
 }
 
 void ResonantAftertouchStringsAudioProcessor::releaseResources() {}
